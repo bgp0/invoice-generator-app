@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>InvoiceFlow — Free Invoice Generator</title>
+<meta name="description" content="Create, save and print professional invoices in your browser. No signup, no backend — your data never leaves your device.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar no-print">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8M16 17H8M10 9H8"/></svg>
+    </span>
+    <div>
+      <h1>InvoiceFlow</h1>
+      <p>Create &amp; print professional invoices — free, private, no signup.</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button type="button" class="btn btn-ghost" id="btn-sample">Load sample data</button>
+    <button type="button" class="btn btn-ghost" id="btn-new">New invoice</button>
+    <button type="button" class="btn btn-primary" id="btn-save">Save invoice</button>
+    <button type="button" class="btn btn-accent" id="btn-print">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      Print / Save as PDF
+    </button>
+  </div>
+</header>
+
+<section class="dashboard no-print" aria-label="Invoice dashboard">
+  <div class="stat"><span class="stat-label">Saved invoices</span><strong id="stat-count">0</strong><span class="stat-sub">stored in this browser</span></div>
+  <div class="stat stat-outstanding"><span class="stat-label">Outstanding</span><strong id="stat-outstanding">—</strong><span class="stat-sub">Sent + Overdue totals</span></div>
+  <div class="stat stat-paid"><span class="stat-label">Total paid</span><strong id="stat-paid">—</strong><span class="stat-sub">invoices marked Paid</span></div>
+  <div class="stat"><span class="stat-label">Current invoice</span><strong id="stat-current">—</strong><span class="stat-sub" id="stat-current-sub">grand total incl. tax</span></div>
+</section>
+
+<p class="toast no-print" id="toast" role="status" aria-live="polite"></p>
+
+<main class="layout">
+  <!-- ============ EDITOR ============ -->
+  <section class="editor no-print" aria-label="Invoice editor">
+    <form id="invoice-form" novalidate>
+      <fieldset>
+        <legend>Your business</legend>
+        <div class="grid-2">
+          <label>Business name<input type="text" id="biz-name" placeholder="e.g. Pixel Studio" autocomplete="organization"></label>
+          <label>Email<input type="email" id="biz-email" placeholder="hello@studio.example" autocomplete="email"></label>
+          <label>Phone<input type="tel" id="biz-phone" placeholder="+20 100 000 0000" autocomplete="tel"></label>
+          <label>Address<input type="text" id="biz-address" placeholder="Street, City, Country" autocomplete="street-address"></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Client</legend>
+        <div class="grid-2">
+          <label>Client name<input type="text" id="client-name" placeholder="e.g. Nile Trading Co."></label>
+          <label>Client email<input type="email" id="client-email" placeholder="accounts@client.example"></label>
+          <label class="span-2">Client address<input type="text" id="client-address" placeholder="Street, City, Country"></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Invoice details</legend>
+        <div class="grid-2">
+          <label>Invoice number<input type="text" id="inv-number"></label>
+          <label>Status
+            <select id="inv-status">
+              <option>Draft</option><option>Sent</option><option>Paid</option><option>Overdue</option>
+            </select>
+          </label>
+          <label>Issue date<input type="date" id="inv-issue"></label>
+          <label>Due date<input type="date" id="inv-due"></label>
+          <label>Currency
+            <select id="inv-currency">
+              <option value="EGP">EGP — Egyptian Pound (E£)</option>
+              <option value="USD">USD — US Dollar ($)</option>
+              <option value="EUR">EUR — Euro (€)</option>
+              <option value="GBP">GBP — British Pound (£)</option>
+            </select>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Line items</legend>
+        <div class="items-head" aria-hidden="true"><span>Description</span><span>Qty</span><span>Unit price</span><span>Amount</span><span></span></div>
+        <div id="items-list"></div>
+        <button type="button" class="btn btn-ghost btn-small" id="btn-add-item">+ Add item</button>
+      </fieldset>
+
+      <fieldset>
+        <legend>Totals &amp; terms</legend>
+        <div class="grid-2">
+          <label>Tax rate (%)<input type="number" id="inv-tax" min="0" max="100" step="0.1" value="0"></label>
+          <label>Discount (%)<input type="number" id="inv-discount" min="0" max="100" step="0.1" value="0"></label>
+          <label class="span-2">Notes / payment terms
+            <textarea id="inv-notes" rows="3" placeholder="e.g. Payment due within 14 days by bank transfer. Thank you for your business!"></textarea>
+          </label>
+        </div>
+        <ul class="validation" id="validation" aria-live="polite"></ul>
+      </fieldset>
+    </form>
+
+    <section class="saved" aria-label="Saved invoices">
+      <h2>Saved invoices</h2>
+      <p class="saved-empty" id="saved-empty">No saved invoices yet. Fill in the editor and press “Save invoice”.</p>
+      <ul class="saved-list" id="saved-list"></ul>
+    </section>
+  </section>
+
+  <!-- ============ PREVIEW ============ -->
+  <section class="preview-wrap" aria-label="Invoice preview">
+    <p class="preview-label no-print">Live preview — updates as you type</p>
+    <article class="invoice" id="invoice-preview">
+      <div class="inv-head">
+        <div>
+          <p class="inv-biz" id="pv-biz-name">Your Business</p>
+          <p class="inv-meta" id="pv-biz-meta"></p>
+        </div>
+        <div class="inv-title-box">
+          <h2>INVOICE</h2>
+          <p id="pv-number">#INV-0001</p>
+          <span class="status-pill" id="pv-status">Draft</span>
+        </div>
+      </div>
+
+      <div class="inv-parties">
+        <div>
+          <h3>Billed to</h3>
+          <p class="inv-client" id="pv-client-name">Client name</p>
+          <p class="inv-meta" id="pv-client-meta"></p>
+        </div>
+        <dl class="inv-dates">
+          <div><dt>Issue date</dt><dd id="pv-issue">—</dd></div>
+          <div><dt>Due date</dt><dd id="pv-due">—</dd></div>
+        </dl>
+      </div>
+
+      <table class="inv-table">
+        <thead><tr><th scope="col">Description</th><th scope="col" class="num">Qty</th><th scope="col" class="num">Unit price</th><th scope="col" class="num">Amount</th></tr></thead>
+        <tbody id="pv-items"></tbody>
+      </table>
+
+      <div class="inv-totals">
+        <dl>
+          <div><dt>Subtotal</dt><dd id="pv-subtotal">—</dd></div>
+          <div id="pv-discount-row"><dt id="pv-discount-label">Discount</dt><dd id="pv-discount">—</dd></div>
+          <div id="pv-tax-row"><dt id="pv-tax-label">Tax</dt><dd id="pv-tax">—</dd></div>
+          <div class="grand"><dt>Total due</dt><dd id="pv-total">—</dd></div>
+        </dl>
+      </div>
+
+      <div class="inv-notes" id="pv-notes-wrap">
+        <h3>Notes / payment terms</h3>
+        <p id="pv-notes"></p>
+      </div>
+      <p class="inv-thanks">Thank you for your business.</p>
+    </article>
+  </section>
+</main>
+
+<footer class="footer no-print">
+  <p>InvoiceFlow runs entirely in your browser — invoices are stored only in this device's localStorage and never sent anywhere. Demo data is fictional.</p>
+</footer>
+
+<template id="item-row-template">
+  <div class="item-row">
+    <label class="sr-only">Description</label>
+    <input type="text" class="item-desc" placeholder="Service or product">
+    <label class="sr-only">Quantity</label>
+    <input type="number" class="item-qty" min="0" step="1" value="1">
+    <label class="sr-only">Unit price</label>
+    <input type="number" class="item-price" min="0" step="0.01" value="0">
+    <output class="item-amount">0.00</output>
+    <button type="button" class="btn-icon item-remove" aria-label="Remove item" title="Remove item">×</button>
+  </div>
+</template>
+
+<script src="js/main.js"></script>
+</body>
+</html>
